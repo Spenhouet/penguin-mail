@@ -160,6 +160,19 @@ row.account-heading { transition: background-color 120ms ease, color 120ms ease;
   background: alpha(currentColor, 0.1); opacity: 0.8;
 }
 .thread-row .marker { opacity: 0.55; }
+/* Move to Trash and Flag at the end of the subject line, shown only
+   while the pointer is over the row. The negative margin keeps the
+   buttons from making the line taller. */
+.thread-row .row-actions { margin: -4px 0; }
+.thread-row .row-action { min-width: 24px; min-height: 24px; padding: 0; }
+.thread-row .row-action:not(:hover) { opacity: 0.6; }
+.thread-row .row-action.flag-red,
+.thread-row .row-action.flag-orange,
+.thread-row .row-action.flag-yellow,
+.thread-row .row-action.flag-green,
+.thread-row .row-action.flag-blue,
+.thread-row .row-action.flag-purple,
+.thread-row .row-action.flag-gray { opacity: 1; }
 .thread-row .starred.marker { opacity: 1; }
 .thread-row .invite.marker { color: var(--accent-color); opacity: 1; }
 /* A booking's mark takes the invitation's place, in the accent and, on

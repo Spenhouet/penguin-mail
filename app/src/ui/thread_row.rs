@@ -94,6 +94,11 @@ mod imp {
         /// The list item that holds the row, so the list can ask which
         /// position the focused row shows.
         pub item: glib::WeakRef<gtk::ListItem>,
+        /// Move to Trash and Flag, at the end of the subject line. They
+        /// show while the pointer is over the row, so a message can be
+        /// flagged or put away without opening it or its menu.
+        pub trash_button: OnceCell<gtk::Button>,
+        pub flag_button: OnceCell<gtk::Button>,
     }
 
     #[glib::object_subclass]
@@ -229,6 +234,25 @@ mod imp {
             middle.append(&auth);
             middle.append(&booking);
             middle.append(&count);
+            let trash_button = hover_button("user-trash-symbolic", &gettext("Move to Trash"));
+            let flag_button = hover_button("penguin-mail-flag-outline-symbolic", &gettext("Flag"));
+            let actions = gtk::Box::builder()
+                .spacing(2)
+                .valign(gtk::Align::Center)
+                .css_classes(["row-actions"])
+                .build();
+            actions.append(&trash_button);
+            actions.append(&flag_button);
+            actions.set_visible(false);
+            middle.append(&actions);
+            // The buttons come and go with the pointer, so a row the
+            // pointer is not over keeps its whole width for the subject.
+            let hover = gtk::EventControllerMotion::new();
+            let shown = actions.clone();
+            hover.connect_enter(move |_, _, _| shown.set_visible(true));
+            let shown = actions.clone();
+            hover.connect_leave(move |_| shown.set_visible(false));
+            row.add_controller(hover);
 
             let snippet = text_label("snippet");
             snippet.set_wrap(true);
@@ -276,6 +300,8 @@ mod imp {
             let _ = self.snippet.set(snippet);
             let _ = self.held.set(held);
             let _ = self.note.set(note);
+            let _ = self.trash_button.set(trash_button);
+            let _ = self.flag_button.set(flag_button);
         }
     }
 
@@ -289,6 +315,21 @@ mod imp {
             .width_chars(1)
             .css_classes([class])
             .build()
+    }
+
+    /// A small flat button for the row's hover actions. It takes no
+    /// keyboard focus: the keys reach the same actions through their
+    /// shortcuts, and a stop on every row would slow moving down the list.
+    fn hover_button(icon: &str, said: &str) -> gtk::Button {
+        let button = gtk::Button::builder()
+            .icon_name(icon)
+            .tooltip_text(said)
+            .focusable(false)
+            .valign(gtk::Align::Center)
+            .css_classes(["flat", "row-action"])
+            .build();
+        button.update_property(&[gtk::accessible::Property::Label(said)]);
+        button
     }
 
     fn marker(icon: &str) -> gtk::Image {
@@ -462,6 +503,16 @@ impl ThreadRow {
     pub fn position(&self) -> Option<u32> {
         let position = self.imp().item.upgrade()?.position();
         (position != gtk::INVALID_LIST_POSITION).then_some(position)
+    }
+
+    /// The row's Move to Trash and Flag buttons, which the list wires to
+    /// the row they sit on.
+    pub fn hover_buttons(&self) -> (gtk::Button, gtk::Button) {
+        let imp = self.imp();
+        (
+            imp.trash_button.get().expect("trash button exists").clone(),
+            imp.flag_button.get().expect("flag button exists").clone(),
+        )
     }
 
     /// Opens the row's menu over the row, and says whether it has one.
@@ -695,6 +746,23 @@ impl ThreadRow {
                 flag.remove_css_class(class);
             }
             flag.add_css_class(wanted);
+        }
+        let button = imp.flag_button.get().expect("flag button exists");
+        let said = match thread.starred {
+            true => gettext("Unflag"),
+            false => gettext("Flag"),
+        };
+        button.set_icon_name(match thread.starred {
+            true => "penguin-mail-flag-symbolic",
+            false => "penguin-mail-flag-outline-symbolic",
+        });
+        button.set_tooltip_text(Some(&said));
+        button.update_property(&[gtk::accessible::Property::Label(&said)]);
+        for class in FLAG_CLASSES {
+            button.remove_css_class(class);
+        }
+        if thread.starred {
+            button.add_css_class(wanted);
         }
         imp.clip
             .get()

@@ -209,6 +209,7 @@ impl ThreadList {
             row.set_item(item);
             making.borrow_mut().push(row.downgrade());
             context_menu(&row, item, &picked, &menu);
+            hover_actions(&row, item, &picked);
             // Dragging a selected row takes the whole selection along.
             let source = gtk::DragSource::new();
             source.set_actions(gdk::DragAction::MOVE);
@@ -1379,6 +1380,25 @@ fn context_menu(
     press.connect_pressed(move |_, x, y| open(Some((x, y))));
     row.add_controller(press);
     row.set_menu(show);
+}
+
+/// Wires the row's hover buttons to the row they sit on. A click takes
+/// that row alone first, the way a right click does, so Move to Trash and
+/// Flag act on the message under the pointer and not on an earlier
+/// selection.
+fn hover_actions(row: &ThreadRow, item: &gtk::ListItem, selection: &gtk::MultiSelection) {
+    let (trash, flag) = row.hover_buttons();
+    for (button, action) in [(trash, "win.trash"), (flag, "win.toggle-star")] {
+        let (item, selection) = (item.clone(), selection.clone());
+        button.connect_clicked(move |button| {
+            let position = item.position();
+            if position == gtk::INVALID_LIST_POSITION {
+                return;
+            }
+            selection.select_item(position, true);
+            let _ = button.activate_action(action, None);
+        });
+    }
 }
 
 /// Menu and Shift+F10 on the list, for the row with the focus. The focus
